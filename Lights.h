@@ -1,7 +1,6 @@
 #pragma once
 #include <DirectXMath.h>
 #include "Inspectable.h"
-#include "Graphics.h"
 
 struct PixelColorBuffer;
 

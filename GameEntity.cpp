@@ -11,7 +11,7 @@ std::shared_ptr<GameEntity> GameEntity::Spawn(std::string _name, std::shared_ptr
 
 std::shared_ptr<GameEntity> GameEntity::Spawn(std::string _name, std::string _meshName, std::string _materialName)
 {
-	auto instance = std::make_shared<GameEntity>(_name, Mesh::Get(_meshName), Material::Get(_meshName));
+	auto instance = std::make_shared<GameEntity>(_name, Mesh::Get(_meshName), Material::Get(_materialName));
 	Entities[_name] = instance;
 	return instance;
 }
@@ -24,7 +24,7 @@ GameEntity& GameEntity::MoveTo(float x, float y, float z)
 
 GameEntity& GameEntity::MoveToEntity(std::string otherName)
 {
-	transform->SetPosition(Entities[otherName]->GetTransform()->GetPosition());
+	transform->SetPosition(Entities.at(otherName)->GetTransform()->GetPosition());
 	return *this;
 }
 
@@ -45,8 +45,10 @@ std::shared_ptr<GameEntity> GameEntity::PopEntity(std::string _name)
 	// Find the entity, remove them from the list, and return it
 	auto it = Entities.find(_name);
 	if (it == Entities.end()) return nullptr;
+
+	auto entity = it->second;
 	Entities.erase(_name);
-	return it->second;
+	return entity;
 }
 
 #pragma endregion
@@ -63,7 +65,7 @@ std::shared_ptr<Transform> GameEntity::GetTransform() { return transform; }
 std::shared_ptr<Material> GameEntity::GetMaterial() { return material; }
 std::shared_ptr<Mesh> GameEntity::GetMesh() { return mesh; }
 void GameEntity::SetMaterial(std::shared_ptr<Material> newMaterial) { material = newMaterial; }
-bool GameEntity::IsInactive() const { return isActive; }
+bool GameEntity::IsInactive() const { return !isActive; }
 
 void GameEntity::DrawEntities(VertexShaderData& vsData, PixelColorBuffer& psData)
 {

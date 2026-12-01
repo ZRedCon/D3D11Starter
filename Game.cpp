@@ -50,11 +50,6 @@ static std::wstring ASSETS_PATH = L"../../Assets/";
 
 bool displayDemoPanel = true;
 
-// Constant Buffer
-BufPtr constantBuffer;
-unsigned int chHeapSize = 256000;
-unsigned int chHeapOffset = 0;
-
 ComPtr<ID3D11SamplerState> samplerState;
 
 // --------------------------------------------------------
@@ -92,17 +87,7 @@ Game::Game()
 		XMStoreFloat4x4(&Graphics::vsData.world, XMMatrixIdentity());
 
 		// Actual creation and linking of constant bugger
-		D3D11_BUFFER_DESC ibd = {};
-		ibd.Usage = D3D11_USAGE_DYNAMIC;
-		ibd.ByteWidth = 256000;
-		ibd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-		ibd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-		ibd.MiscFlags = 0;
-		ibd.StructureByteStride = 0;
-
-		Graphics::Device->CreateBuffer(&ibd, 0, constantBuffer.GetAddressOf());
-		Graphics::Context->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
-		Graphics::Context->PSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+		Helpers::CreateConstantBufferHeap();
 	}
 
 	// Make the entities
@@ -159,47 +144,6 @@ Game::~Game()
 	ImGui_ImplDX11_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
-}
-
-static void FillAndBindNextConstantBuffer(const void* dataAddr, const int dataSize, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot)
-{
-	unsigned int reservationSize = RoundToMultiple(dataSize, 256);
-
-	if (chHeapOffset + reservationSize > chHeapSize) chHeapOffset = 0;
-
-	D3D11_MAPPED_SUBRESOURCE mappedBuffer = {};
-	Graphics::Context->Map(constantBuffer.Get(), 0, D3D11_MAP_WRITE_NO_OVERWRITE, 0, &mappedBuffer);
-
-	void* uploadAddr = reinterpret_cast<void*>((UINT64)mappedBuffer.pData + chHeapOffset);
-	memcpy(uploadAddr, dataAddr, dataSize);
-
-	Graphics::Context->Unmap(constantBuffer.Get(), 0);
-
-	// Calculate the binding offset and size as measured in 16-byte constants
-	unsigned int firstConstant = chHeapOffset / 16;
-	unsigned int numConstants = reservationSize / 16;
-
-	switch (shaderType)
-	{
-	case D3D11_VERTEX_SHADER:
-		Graphics::Context->VSSetConstantBuffers1(
-			registerSlot,
-			1,
-			constantBuffer.GetAddressOf(),
-			&firstConstant,
-			&numConstants);
-		break;
-	case D3D11_PIXEL_SHADER:
-		Graphics::Context->PSSetConstantBuffers1(
-			registerSlot,
-			1,
-			constantBuffer.GetAddressOf(),
-			&firstConstant,
-			&numConstants);
-		break;
-	}
-
-	chHeapOffset += reservationSize;
 }
 
 static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
@@ -423,7 +367,7 @@ void Game::Draw(float deltaTime, float totalTime)
 		SkyVSData skyData = {};
 		skyData.view = Camera::GetCurrentCamera()->GetViewMatrix();
 		skyData.projection = Camera::GetCurrentCamera()->GetProjectionMatrix();
-		FillAndBindNextConstantBuffer(&skyData, sizeof(skyData), D3D11_VERTEX_SHADER, 0);
+		Helpers::FillAndBindNextConstantBuffer(&skyData, sizeof(skyData), D3D11_VERTEX_SHADER, 0);
 		Sky::GetInstance()->Draw();
 
 		// ImGui Drawing

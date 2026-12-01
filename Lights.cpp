@@ -1,5 +1,6 @@
 #include "Lights.h"
 #include "BufferStructs.h"
+#include "Graphics.h"
 
 void LightObject::PlaceLightsInPS(PixelColorBuffer& psData)
 {
