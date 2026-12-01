@@ -1,5 +1,20 @@
 #include "Material.h"
 
+std::shared_ptr<Material> Material::CopyFrom(std::string otherName, std::string newName)
+{
+	auto other = Get(otherName);
+	auto copy = std::make_shared<Material>(
+		newName,
+		other->tint,
+		other->vertexShader,
+		other->pixelShader);
+	copy->textureSRVs = other->textureSRVs;
+	copy->samplers = other->samplers;
+	copy->uvScale = other->uvScale;
+	copy->uvOffset = other->uvOffset;
+	return copy;
+}
+
 Material::Material(std::string name, XMFLOAT4 startTint, ComPtr<ID3D11VertexShader> startVertexShader, ComPtr<ID3D11PixelShader> startPixelShader)
 {
 	this->name = name;

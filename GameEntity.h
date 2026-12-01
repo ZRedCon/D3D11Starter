@@ -25,6 +25,7 @@ public:
 	GameEntity& MoveTo(float x, float y, float z);
 	GameEntity& MoveToEntity(std::string otherName);
 	GameEntity& MoveBy(float x, float y, float z);
+	GameEntity& UniformScaleBy(float factor);
 	GameEntity& StartInactive();
 	static std::shared_ptr<GameEntity> PopEntity(std::string _name);
 

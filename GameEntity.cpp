@@ -34,6 +34,12 @@ GameEntity& GameEntity::MoveBy(float x, float y, float z)
 	return *this;
 }
 
+GameEntity& GameEntity::UniformScaleBy(float factor)
+{
+	transform->SetScale(factor, factor, factor);
+	return *this;
+}
+
 GameEntity& GameEntity::StartInactive()
 {
 	isActive = false;

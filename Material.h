@@ -30,6 +30,7 @@ private:
 	XMFLOAT2 uvScale = XMFLOAT2(1, 1);
 	XMFLOAT2 uvOffset = XMFLOAT2(0, 0);
 public:
+	static std::shared_ptr<Material> CopyFrom(std::string otherName, std::string newName);
 	Material(std::string name, XMFLOAT4 startTint, ComPtr<ID3D11VertexShader> startVertexShader, ComPtr<ID3D11PixelShader> startPixelShader);
 	Material(std::string name, XMFLOAT3 startTint, ComPtr<ID3D11VertexShader> startVertexShader, ComPtr<ID3D11PixelShader> startPixelShader);
 	Material(std::string name, ComPtr<ID3D11VertexShader> startVertexShader, ComPtr<ID3D11PixelShader> startPixelShader);

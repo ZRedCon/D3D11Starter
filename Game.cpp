@@ -61,7 +61,6 @@ Game::Game()
 	Graphics::psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
 
 	LoadShaders();
-	CreateGeometry();
 
 	Graphics::Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	Graphics::Context->IASetInputLayout(inputLayout.Get());
@@ -227,53 +226,30 @@ void Game::LoadShaders()
 			.AddSampler(0, samplerState)
 			.StorePBRTextures(L"PBR/cobblestone", L".png");
 
-		Material::Get("bronze")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/bronze", L".png");
-		
-		Material::Get("floor")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/floor", L".png");
-
-		Material::Get("paint")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/paint", L".png");
-
-		Material::Get("rough")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/rough", L".png");
-
-		Material::Get("scratched")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/scratched", L".png");
-
-		Material::Get("wood")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/wood", L".png");
+		Material::CopyFrom("cobblestone", "bronze")->StorePBRTextures(L"PBR/bronze", L".png");
+		Material::CopyFrom("cobblestone", "floor")->StorePBRTextures(L"PBR/floor", L".png");
+		Material::CopyFrom("cobblestone", "paint")->StorePBRTextures(L"PBR/paint", L".png");
+		Material::CopyFrom("cobblestone", "rough")->StorePBRTextures(L"PBR/rough", L".png");
+		Material::CopyFrom("cobblestone", "scratched")->StorePBRTextures(L"PBR/scratched", L".png");
+		Material::CopyFrom("cobblestone", "wood")->StorePBRTextures(L"PBR/wood", L".png");
 	}
-}
 
-void Game::CreateGeometry()
-{
-	Mesh::Create("cube", GetAssetPath(L"Meshes/cube.bobj"));
-	Mesh::Create("cylinder", GetAssetPath(L"Meshes/cylinder.bobj"));
-	Mesh::Create("helix", GetAssetPath(L"Meshes/helix.bobj"));
-	Mesh::Create("sphere", GetAssetPath(L"Meshes/sphere.bobj"));
-	Mesh::Create("torus", GetAssetPath(L"Meshes/torus.bobj"));
-	Mesh::Create("quad", GetAssetPath(L"Meshes/quad.bobj"));
-	Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
+	// Geometry
+	{
+		Mesh::Create("cube", GetAssetPath(L"Meshes/cube.bobj"));
+		Mesh::Create("cylinder", GetAssetPath(L"Meshes/cylinder.bobj"));
+		Mesh::Create("helix", GetAssetPath(L"Meshes/helix.bobj"));
+		Mesh::Create("sphere", GetAssetPath(L"Meshes/sphere.bobj"));
+		Mesh::Create("torus", GetAssetPath(L"Meshes/torus.bobj"));
+		Mesh::Create("quad", GetAssetPath(L"Meshes/quad.bobj"));
+		Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
 
-	ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
-	Sky::MakeSky(Mesh::Get("cube"), samplerState,
-		LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
-		LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
-		MakeSkyPaths(L"Textures/Skies/Planet/"));
+		ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
+		Sky::MakeSky(Mesh::Get("cube"), samplerState,
+			LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
+			LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
+			MakeSkyPaths(L"Textures/Skies/Planet/"));
+	}
 }
 
 void Game::OnResize()
