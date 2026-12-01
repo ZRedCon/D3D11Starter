@@ -50,6 +50,8 @@ static std::wstring ASSETS_PATH = L"../../Assets/";
 
 bool displayDemoPanel = true;
 
+ComPtr<ID3D11VertexShader> vertexShader;
+ComPtr< ID3D11PixelShader> pixelShader;
 ComPtr<ID3D11SamplerState> samplerState;
 
 // --------------------------------------------------------
@@ -89,14 +91,55 @@ Game::Game()
 		Helpers::CreateConstantBufferHeap();
 	}
 
+	// Materials
+	{
+		Material::Get("cobblestone")->
+			SetShaders(pixelShader, vertexShader)
+			.AddSampler(0, samplerState)
+			.StorePBRTextures(L"PBR/cobblestone", L".png");
+
+		Material::CopyFrom("cobblestone", "bronze")->StorePBRTextures(L"PBR/bronze", L".png");
+		Material::CopyFrom("cobblestone", "floor")->StorePBRTextures(L"PBR/floor", L".png");
+		Material::CopyFrom("cobblestone", "paint")->StorePBRTextures(L"PBR/paint", L".png");
+		Material::CopyFrom("cobblestone", "rough")->StorePBRTextures(L"PBR/rough", L".png");
+		Material::CopyFrom("cobblestone", "scratched")->StorePBRTextures(L"PBR/scratched", L".png");
+		Material::CopyFrom("cobblestone", "wood")->StorePBRTextures(L"PBR/wood", L".png");
+	}
+
+	// Geometry
+	{
+		Mesh::Create("cube", GetAssetPath(L"Meshes/cube.bobj"));
+		Mesh::Create("cylinder", GetAssetPath(L"Meshes/cylinder.bobj"));
+		Mesh::Create("helix", GetAssetPath(L"Meshes/helix.bobj"));
+		Mesh::Create("sphere", GetAssetPath(L"Meshes/sphere.bobj"));
+		Mesh::Create("torus", GetAssetPath(L"Meshes/torus.bobj"));
+		Mesh::Create("quad", GetAssetPath(L"Meshes/quad.bobj"));
+		Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
+
+		ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
+		Sky::MakeSky(Mesh::Get("cube"), samplerState,
+			LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
+			LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
+			MakeSkyPaths(L"Textures/Skies/Planet/"));
+	}
+
 	// Make the entities
 	{
-		//std::string meshesOrder[] = { "cube", "cylinder", "helix", "sphere", "torus", "quad", "quad_double_sided" };
-		//std::string matOrder[] = { "cobblestone", "bronze", "floor", "paint", "rough", "scratched", "wood" };
 		GameEntity::Spawn("Floor", "quad", "wood")->
 			MoveTo(0.0f, -2.0f, 10.0f)
 			.UniformScaleBy(10.0f);
 
+		GameEntity::Spawn("Ball", "sphere", "paint")->
+			MoveToEntity("Floor")
+			.MoveBy(0.5f, 1.0f, 0.0f);
+
+		GameEntity::Spawn("Coil", "helix", "rough")->
+			MoveToEntity("Floor")
+			.MoveBy(0.5f, 1.0f, 0.0f);
+
+		GameEntity::Spawn("Box", "cube", "wood")->
+			MoveToEntity("Floor")
+			.MoveBy(0.5f, 1.0f, 0.0f);
 	}
 	
 	// Make the cameras
@@ -110,30 +153,8 @@ Game::Game()
 	{
 		LightObject l0 = LightObject::Create("directional #1", LIGHT_TYPE_DIRECTIONAL)->
 			SetDirection(1.0f, -2.0f, 0.2f)
-			.SetColor(0.4f, 0.0f, 0.4f)
-			.SetIntensity(2.0f);
-
-		LightObject::Create("directional #2", l0)->
-			SetDirection(4.0f, 0.0f, 2.0f)
-			.SetColor(1.0f, 0.7f, 0.0f);
-
-		LightObject::Create("directional #3", l0)->
-			SetDirection(-3.0f, 0.5f, 6.0f)
-			.SetColor(0.2f, 0.85f, 0.3f);
-
-		LightObject::Create("point #1", LIGHT_TYPE_POINT)->
-			SetPosition(0.0f, 2.0f, 8.0f)
-			.SetColor(0.1f, 0.1f, 1.0f)
-			.SetIntensity(4.0f)
-			.SetRange(5.0f);
-
-		LightObject::Create("spot #1", LIGHT_TYPE_SPOT)->
-			SetDirection(0.0f, 0.0f, 1.0f)
-			.SetPosition(10.0f, 2.0f, 3.0f)
 			.SetColor(1.0f, 1.0f, 1.0f)
-			.SetIntensity(10.0f)
-			.SetRange(20.0f)
-			.SetSpotAnglesDegrees(15.0f, 25.0f);
+			.SetIntensity(2.0f);
 
 		LightObject::PlaceLightsInPS(Graphics::psData);
 	}
@@ -177,8 +198,8 @@ static ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* path, ComPtr<ID3
 void Game::LoadShaders()
 {
 	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob;
-	auto vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
-	auto pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
+	vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
+	pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
 
 	// Input layout stuff
 	{
@@ -219,38 +240,6 @@ void Game::LoadShaders()
 	sampDesc.MaxAnisotropy = 16;
 	sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
 	Graphics::Device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf());
-	
-	// Materials
-	{
-		Material::Get("cobblestone")->
-			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
-			.StorePBRTextures(L"PBR/cobblestone", L".png");
-
-		Material::CopyFrom("cobblestone", "bronze")->StorePBRTextures(L"PBR/bronze", L".png");
-		Material::CopyFrom("cobblestone", "floor")->StorePBRTextures(L"PBR/floor", L".png");
-		Material::CopyFrom("cobblestone", "paint")->StorePBRTextures(L"PBR/paint", L".png");
-		Material::CopyFrom("cobblestone", "rough")->StorePBRTextures(L"PBR/rough", L".png");
-		Material::CopyFrom("cobblestone", "scratched")->StorePBRTextures(L"PBR/scratched", L".png");
-		Material::CopyFrom("cobblestone", "wood")->StorePBRTextures(L"PBR/wood", L".png");
-	}
-
-	// Geometry
-	{
-		Mesh::Create("cube", GetAssetPath(L"Meshes/cube.bobj"));
-		Mesh::Create("cylinder", GetAssetPath(L"Meshes/cylinder.bobj"));
-		Mesh::Create("helix", GetAssetPath(L"Meshes/helix.bobj"));
-		Mesh::Create("sphere", GetAssetPath(L"Meshes/sphere.bobj"));
-		Mesh::Create("torus", GetAssetPath(L"Meshes/torus.bobj"));
-		Mesh::Create("quad", GetAssetPath(L"Meshes/quad.bobj"));
-		Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
-
-		ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
-		Sky::MakeSky(Mesh::Get("cube"), samplerState,
-			LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
-			LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
-			MakeSkyPaths(L"Textures/Skies/Planet/"));
-	}
 }
 
 void Game::OnResize()
