@@ -2,11 +2,12 @@
 
 std::shared_ptr<Material> Material::CopyFrom(std::string otherName, std::string newName)
 {
+	if (!Has(otherName)) return nullptr;
 	auto other = Get(otherName);
-	auto copy = std::make_shared<Material>(
-		newName,
-		other->tint,
-		other->vertexShader,
+	auto copy = Create(
+		newName, 
+		other->tint, 
+		other->vertexShader, 
 		other->pixelShader);
 	copy->textureSRVs = other->textureSRVs;
 	copy->samplers = other->samplers;

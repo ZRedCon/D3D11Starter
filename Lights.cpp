@@ -8,7 +8,7 @@ void LightObject::PlaceLightsInPS(PixelColorBuffer& psData)
 	for (auto& lightObject : GetInstances())
 	{
 		if (i == NUM_LIGHTS) { printf("Error: Too many lights\n"); break; }
-		psData.light[i++] = *lightObject;   // uses operator Light()
+		psData.light[i++] = *lightObject;
 	}
 }
 

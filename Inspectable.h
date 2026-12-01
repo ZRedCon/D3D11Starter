@@ -34,6 +34,12 @@ public:
 		return instance;
 	}
 
+	static bool Has(const std::string& key)
+	{
+		auto it = instances.find(key);
+		return it != instances.end();
+	}
+
 	static std::shared_ptr<T> Get(const std::string& key)
 	{
 		auto it = instances.find(key);

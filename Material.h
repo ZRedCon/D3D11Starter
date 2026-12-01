@@ -21,8 +21,8 @@ class Material : public Registered<Material>
 {
 private:
 	XMFLOAT4 tint;
-	ComPtr<ID3D11VertexShader> vertexShader;
-	ComPtr<ID3D11PixelShader> pixelShader;
+	ComPtr<ID3D11VertexShader> vertexShader = nullptr;
+	ComPtr<ID3D11PixelShader> pixelShader = nullptr;
 
 	std::array<SRVPtr, 128> textureSRVs{};
 	std::array<ComPtr<ID3D11SamplerState>, 16> samplers{};

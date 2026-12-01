@@ -94,7 +94,8 @@ Game::Game()
 		//std::string meshesOrder[] = { "cube", "cylinder", "helix", "sphere", "torus", "quad", "quad_double_sided" };
 		//std::string matOrder[] = { "cobblestone", "bronze", "floor", "paint", "rough", "scratched", "wood" };
 		GameEntity::Spawn("Floor", "quad", "wood")->
-			MoveTo(0.0f, -2.0f, 10.0f);
+			MoveTo(0.0f, -2.0f, 10.0f)
+			.UniformScaleBy(10.0f);
 
 	}
 	
