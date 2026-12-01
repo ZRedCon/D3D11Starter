@@ -1,5 +1,56 @@
 #include "GameEntity.h"
 
+#pragma region Instanciators
+
+std::shared_ptr<GameEntity> GameEntity::Spawn(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial)
+{
+	auto instance = std::make_shared<GameEntity>(_name, startMesh, startMaterial);
+	Entities[_name] = instance;
+	return instance;
+}
+
+std::shared_ptr<GameEntity> GameEntity::Spawn(std::string _name, std::string _meshName, std::string _materialName)
+{
+	auto instance = std::make_shared<GameEntity>(_name, Mesh::Get(_meshName), Material::Get(_meshName));
+	Entities[_name] = instance;
+	return instance;
+}
+
+GameEntity& GameEntity::MoveTo(float x, float y, float z)
+{
+	transform->SetPosition(x, y, z);
+	return *this;
+}
+
+GameEntity& GameEntity::MoveToEntity(std::string otherName)
+{
+	transform->SetPosition(Entities[otherName]->GetTransform()->GetPosition());
+	return *this;
+}
+
+GameEntity& GameEntity::MoveBy(float x, float y, float z)
+{
+	transform->MoveAbsolute(x,y,z);
+	return *this;
+}
+
+GameEntity& GameEntity::StartInactive()
+{
+	isActive = false;
+	return *this;
+}
+
+std::shared_ptr<GameEntity> GameEntity::PopEntity(std::string _name)
+{
+	// Find the entity, remove them from the list, and return it
+	auto it = Entities.find(_name);
+	if (it == Entities.end()) return nullptr;
+	Entities.erase(_name);
+	return it->second;
+}
+
+#pragma endregion
+
 GameEntity::GameEntity(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial)
 {
 	name = _name;
@@ -12,7 +63,34 @@ std::shared_ptr<Transform> GameEntity::GetTransform() { return transform; }
 std::shared_ptr<Material> GameEntity::GetMaterial() { return material; }
 std::shared_ptr<Mesh> GameEntity::GetMesh() { return mesh; }
 void GameEntity::SetMaterial(std::shared_ptr<Material> newMaterial) { material = newMaterial; }
+bool GameEntity::IsInactive() const { return isActive; }
+
+void GameEntity::DrawEntities(VertexShaderData& vsData, PixelColorBuffer& psData)
+{
+	for (const auto& [key, value] : Entities)
+	{
+		GameEntity& currentEntity = *value;
+		if (currentEntity.IsInactive()) continue;
+
+		Graphics::Context->VSSetShader(currentEntity.GetMaterial()->GetVertexShader().Get(), 0, 0);
+		Graphics::Context->PSSetShader(currentEntity.GetMaterial()->GetPixelShader().Get(), 0, 0);
+
+		vsData.world = currentEntity.GetTransform()->GetWorldMatrix();
+		vsData.worldInvTranspose = currentEntity.GetTransform()->GetWorldInverseTransposeMatrix();
+		Helpers::FillAndBindNextConstantBuffer(&vsData, sizeof(vsData), D3D11_VERTEX_SHADER, 0);
+
+		psData.color = currentEntity.GetMaterial()->GetTint();
+		psData.uvScale = currentEntity.GetMaterial()->GetUVScale();
+		psData.uvOffset = currentEntity.GetMaterial()->GetUVOffset();
+		Helpers::FillAndBindNextConstantBuffer(&psData, sizeof(psData), D3D11_PIXEL_SHADER, 0);
+
+		currentEntity.GetMaterial()->BindTexturesAndSamplers();
+		currentEntity.Draw();
+	}
+}
+
 void GameEntity::Draw() { mesh->Draw(); }
+void GameEntity::InspectAll() { for (const auto& [key, value] : Entities) value->Inspector(); }
 
 void GameEntity::Inspector()
 {

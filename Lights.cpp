@@ -136,5 +136,10 @@ void LightObject::Inspector()
 
 void LightObject::InspectStatics()
 {
-	
+	if (ImGui::CollapsingHeader("Global Lighting Features")) {
+		ImGui::Indent();
+		ImGui::ColorEdit3("Background", &Graphics::BackgroundColor.x);
+		ImGui::ColorEdit3("Ambiant", &Graphics::psData.ambiantColor.x);
+		ImGui::Unindent();
+	}
 }

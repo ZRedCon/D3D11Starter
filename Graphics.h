@@ -4,6 +4,8 @@
 #include <d3d11_1.h>
 #include <string>
 #include <wrl/client.h>
+#include <DirectXMath.h>
+#include "BufferStructs.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -11,6 +13,9 @@
 namespace Graphics
 {
 	// --- GLOBAL VARS ---
+	static inline DirectX::XMFLOAT4 BackgroundColor = DirectX::XMFLOAT4(0.01f, 0.02f, 0.03f, 0.0f);
+	static inline VertexShaderData vsData;
+	static inline PixelColorBuffer psData;
 
 	// Primary D3D11 API objects
 	inline Microsoft::WRL::ComPtr<ID3D11Device1> Device;

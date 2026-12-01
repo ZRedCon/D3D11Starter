@@ -18,9 +18,7 @@
 #include "Lights.h"
 #include "Texture2D.h"
 
-// Needed for a helper function to load pre-compiled shader files
-#pragma comment(lib, "d3dcompiler.lib")
-#include <d3dcompiler.h>
+#include "Helpers.h"
 #include <d3d11shadertracing.h>
 #include <wrl/client.h>
 #include <WICTextureLoader.h>
@@ -41,7 +39,6 @@
 
 #define ImGui_Window(windowName, block) ImGui::Begin(windowName); { block } ImGui::End();
 #define MakeSkyPaths(path) { FixPath(ASSETS_PATH + path + L"right.png"), FixPath(ASSETS_PATH + path + L"left.png"), FixPath(ASSETS_PATH + path + L"up.png"), FixPath(ASSETS_PATH + path + L"down.png"), FixPath(ASSETS_PATH + path + L"front.png"), FixPath(ASSETS_PATH + path + L"back.png") }
-#define RoundToMultiple(dataSize, intervalSize) (((dataSize) + (intervalSize) - 1) / (intervalSize) * (intervalSize))
 #define GetAssetPath(subpath) FixPath(ASSETS_PATH + subpath).c_str()
 #define DeviceAndContextGet Graphics::Device.Get(), Graphics::Context.Get()
 
@@ -52,25 +49,13 @@ using namespace Microsoft::WRL;
 static std::wstring ASSETS_PATH = L"../../Assets/";
 
 bool displayDemoPanel = true;
-std::unique_ptr<std::array<float, 4>> backgroundColor = std::make_unique<std::array<float, 4>>();
 
 // Constant Buffer
 BufPtr constantBuffer;
 unsigned int chHeapSize = 256000;
 unsigned int chHeapOffset = 0;
 
-VertexShaderData vsData;
-PixelColorBuffer psData;
-
-// -- Temp vars for current assignment(s) --
-std::vector<GameEntity> entities;
 ComPtr<ID3D11SamplerState> samplerState;
-
-static GameEntity& AddEntity(std::string nameOfMesh, std::string nameOfMaterial)
-{
-	entities.push_back(GameEntity(nameOfMesh + " : " + nameOfMaterial, Mesh::Get(nameOfMesh) , Material::Get(nameOfMaterial)));
-	return entities.back();
-}
 
 // --------------------------------------------------------
 // The constructor is called after the window and graphics API
@@ -78,12 +63,7 @@ static GameEntity& AddEntity(std::string nameOfMesh, std::string nameOfMaterial)
 // --------------------------------------------------------
 Game::Game()
 {
-	backgroundColor->at(0) = 0.01f;
-	backgroundColor->at(1) = 0.02f;
-	backgroundColor->at(2) = 0.03f;
-	backgroundColor->at(3) = 0.0f;
-
-	psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
+	Graphics::psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
 
 	LoadShaders();
 	CreateGeometry();
@@ -109,7 +89,7 @@ Game::Game()
 	// Creation of constant buffer
 	{
 		// The doohickey
-		XMStoreFloat4x4(&vsData.world, XMMatrixIdentity());
+		XMStoreFloat4x4(&Graphics::vsData.world, XMMatrixIdentity());
 
 		// Actual creation and linking of constant bugger
 		D3D11_BUFFER_DESC ibd = {};
@@ -120,30 +100,18 @@ Game::Game()
 		ibd.MiscFlags = 0;
 		ibd.StructureByteStride = 0;
 
-		Graphics::Device->CreateBuffer(&ibd, 0, 
-			constantBuffer.GetAddressOf());
-
-		Graphics::Context->VSSetConstantBuffers(
-			0, 1, constantBuffer.GetAddressOf());
-
-		Graphics::Context->PSSetConstantBuffers(
-			0, 1, constantBuffer.GetAddressOf());
-		
+		Graphics::Device->CreateBuffer(&ibd, 0, constantBuffer.GetAddressOf());
+		Graphics::Context->VSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
+		Graphics::Context->PSSetConstantBuffers(0, 1, constantBuffer.GetAddressOf());
 	}
 
 	// Make the entities
 	{
-		std::string meshesOrder[] = { "cube", "cylinder", "helix", "sphere", "torus", "quad", "quad_double_sided" };
-		std::string matOrder[] = { "cobblestone", "bronze", "floor", "paint", "rough", "scratched", "wood" };
-		static const int NUM_Y = 7;
-		static const int HALF_NUM = NUM_Y / 2;
-		static const int GRID_SIZE = 4;
-		for (int y = 0; y < NUM_Y; y++)
-		{
-			std::string mat = matOrder[y];
-			for (int x = 0; x < NUM_Y; x++)
-				AddEntity(meshesOrder[x], mat).GetTransform()->MoveAbsolute(float(x * GRID_SIZE), float(NUM_Y - y - HALF_NUM) * GRID_SIZE, 10.0f);
-		}
+		//std::string meshesOrder[] = { "cube", "cylinder", "helix", "sphere", "torus", "quad", "quad_double_sided" };
+		//std::string matOrder[] = { "cobblestone", "bronze", "floor", "paint", "rough", "scratched", "wood" };
+		GameEntity::Spawn("Floor", "quad", "wood")->
+			MoveTo(0.0f, -2.0f, 10.0f);
+
 	}
 	
 	// Make the cameras
@@ -182,7 +150,7 @@ Game::Game()
 			.SetRange(20.0f)
 			.SetSpotAnglesDegrees(15.0f, 25.0f);
 
-		LightObject::PlaceLightsInPS(psData);
+		LightObject::PlaceLightsInPS(Graphics::psData);
 	}
 }
 
@@ -193,11 +161,10 @@ Game::~Game()
 	ImGui::DestroyContext();
 }
 
-
 static void FillAndBindNextConstantBuffer(const void* dataAddr, const int dataSize, D3D11_SHADER_TYPE shaderType, unsigned int registerSlot)
 {
 	unsigned int reservationSize = RoundToMultiple(dataSize, 256);
-	
+
 	if (chHeapOffset + reservationSize > chHeapSize) chHeapOffset = 0;
 
 	D3D11_MAPPED_SUBRESOURCE mappedBuffer = {};
@@ -207,7 +174,7 @@ static void FillAndBindNextConstantBuffer(const void* dataAddr, const int dataSi
 	memcpy(uploadAddr, dataAddr, dataSize);
 
 	Graphics::Context->Unmap(constantBuffer.Get(), 0);
-	
+
 	// Calculate the binding offset and size as measured in 16-byte constants
 	unsigned int firstConstant = chHeapOffset / 16;
 	unsigned int numConstants = reservationSize / 16;
@@ -265,8 +232,7 @@ static ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* path, ComPtr<ID3
 
 void Game::LoadShaders()
 {
-	ComPtr<ID3DBlob> vertexShaderBlob;
-	ComPtr<ID3DBlob> pixelShaderBlob;
+	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob;
 	auto vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
 	auto pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
 
@@ -359,8 +325,7 @@ void Game::CreateGeometry()
 	Mesh::Create("quad", GetAssetPath(L"Meshes/quad.bobj"));
 	Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
 
-	ComPtr<ID3DBlob> skyVSBlob;
-	ComPtr<ID3DBlob> skyPSBlob;
+	ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
 	Sky::MakeSky(Mesh::Get("cube"), samplerState,
 		LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
 		LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
@@ -399,8 +364,7 @@ static void BuildUI(float deltaTime)
 	ImGui::Begin("Inspector"); {
 		if (ImGui::CollapsingHeader("GameEntities")) {
 			ImGui::Indent();
-			for (int i = 0; i < entities.size(); i++)
-				entities[i].Inspector();
+			GameEntity::InspectAll();
 			ImGui::Unindent();
 		}
 		if (ImGui::CollapsingHeader("Cameras")) {
@@ -410,12 +374,6 @@ static void BuildUI(float deltaTime)
 		}
 		if (ImGui::CollapsingHeader("Lighting")) {
 			ImGui::Indent();
-			if (ImGui::CollapsingHeader("Global Lighting Features")) {
-				ImGui::Indent();
-				ImGui::ColorEdit3("Background", &backgroundColor->at(0));
-				ImGui::ColorEdit3("Ambiant", &psData.ambiantColor.x);
-				ImGui::Unindent();
-			}
 			LightObject::InspectAll();
 			ImGui::Unindent();
 		}
@@ -433,14 +391,10 @@ void Game::Update(float deltaTime, float totalTime)
 #endif
 
 	Camera::GetCurrentCamera()->Update(deltaTime);
+	Graphics::psData.elaspedTime = totalTime;
 
-	psData.elaspedTime = totalTime;
-
-	// Example input checking: Quit if the escape key is pressed
-	if (Input::KeyDown(VK_ESCAPE))
-		Window::Quit();
+	if (Input::KeyDown(VK_ESCAPE)) Window::Quit();
 }
-
 
 // --------------------------------------------------------
 // Clear the screen, redraw everything, present to the user
@@ -452,35 +406,16 @@ void Game::Draw(float deltaTime, float totalTime)
 	// - At the beginning of Game::Draw() before drawing *anything*
 	{
 		// Clear the back buffer (erase what's on screen) and depth buffer
-		Graphics::Context->ClearRenderTargetView(Graphics::BackBufferRTV.Get(), &backgroundColor->at(0));
+		Graphics::Context->ClearRenderTargetView(Graphics::BackBufferRTV.Get(), &Graphics::BackgroundColor.x);
 		Graphics::Context->ClearDepthStencilView(Graphics::DepthBufferDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 	}
 
-	vsData.view = Camera::GetCurrentCamera()->GetViewMatrix();
-	vsData.projection = Camera::GetCurrentCamera()->GetProjectionMatrix();
-	psData.cameraPosition = Camera::GetCurrentCamera()->GetTransform().GetPosition();
+	Graphics::vsData.view = Camera::GetCurrentCamera()->GetViewMatrix();
+	Graphics::vsData.projection = Camera::GetCurrentCamera()->GetProjectionMatrix();
+	Graphics::psData.cameraPosition = Camera::GetCurrentCamera()->GetTransform().GetPosition();
 
-	LightObject::PlaceLightsInPS(psData);
-
-	for (int i = 0; i < entities.size(); i++)
-	{
-		GameEntity& currentEntity = entities[i];
-
-		Graphics::Context->VSSetShader(currentEntity.GetMaterial()->GetVertexShader().Get(), 0, 0);
-		Graphics::Context->PSSetShader(currentEntity.GetMaterial()->GetPixelShader().Get(), 0, 0);
-
-		vsData.world = currentEntity.GetTransform()->GetWorldMatrix();
-		vsData.worldInvTranspose = currentEntity.GetTransform()->GetWorldInverseTransposeMatrix();
-		FillAndBindNextConstantBuffer(&vsData, sizeof(vsData), D3D11_VERTEX_SHADER, 0);
-
-		psData.color = currentEntity.GetMaterial()->GetTint();
-		psData.uvScale = currentEntity.GetMaterial()->GetUVScale();
-		psData.uvOffset = currentEntity.GetMaterial()->GetUVOffset();
-		FillAndBindNextConstantBuffer(&psData, sizeof(psData), D3D11_PIXEL_SHADER, 0);
-
-		currentEntity.GetMaterial()->BindTexturesAndSamplers();
-		currentEntity.Draw();
-	}
+	LightObject::PlaceLightsInPS(Graphics::psData);
+	GameEntity::DrawEntities(Graphics::vsData, Graphics::psData);
 
 	// End of Frame
 	{
