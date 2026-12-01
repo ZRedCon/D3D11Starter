@@ -54,6 +54,35 @@ ComPtr<ID3D11VertexShader> vertexShader;
 ComPtr< ID3D11PixelShader> pixelShader;
 ComPtr<ID3D11SamplerState> samplerState;
 
+
+static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
+{
+	ComPtr<ID3D11VertexShader> vertexShader;
+	D3DReadFileToBlob(FixPath(path).c_str(), blob.GetAddressOf());
+	Graphics::Device->CreateVertexShader(
+		blob->GetBufferPointer(),
+		blob->GetBufferSize(),
+		0,
+		vertexShader.GetAddressOf()
+	);
+
+	return vertexShader;
+}
+
+static ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
+{
+	ComPtr<ID3D11PixelShader> pixelShader;
+	D3DReadFileToBlob(FixPath(path).c_str(), &blob);
+	Graphics::Device->CreatePixelShader(
+		blob->GetBufferPointer(),
+		blob->GetBufferSize(),
+		0,
+		pixelShader.GetAddressOf()
+	);
+
+	return pixelShader;
+}
+
 // --------------------------------------------------------
 // The constructor is called after the window and graphics API
 // are initialized but before the game loop begins
@@ -167,33 +196,6 @@ Game::~Game()
 	ImGui::DestroyContext();
 }
 
-static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
-{
-	ComPtr<ID3D11VertexShader> vertexShader;
-	D3DReadFileToBlob(FixPath(path).c_str(), blob.GetAddressOf());
-	Graphics::Device->CreateVertexShader(
-		blob->GetBufferPointer(),
-		blob->GetBufferSize(),
-		0,
-		vertexShader.GetAddressOf()
-	);
-	
-	return vertexShader;
-}
-
-static ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
-{
-	ComPtr<ID3D11PixelShader> pixelShader;
-	D3DReadFileToBlob(FixPath(path).c_str(), &blob);
-	Graphics::Device->CreatePixelShader(
-		blob->GetBufferPointer(),
-		blob->GetBufferSize(),
-		0,
-		pixelShader.GetAddressOf()
-	);
-
-	return pixelShader;
-}
 
 void Game::LoadShaders()
 {
