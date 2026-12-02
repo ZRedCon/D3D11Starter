@@ -10,6 +10,7 @@
 #include "Inspectable.h"
 #include "Helpers.h"
 
+
 class GameEntity : public Inspectable
 {
 private:
@@ -20,6 +21,8 @@ private:
 	std::shared_ptr<Mesh> mesh;
 	bool isActive = true;
 public:
+	typedef void (*Iterator)(std::shared_ptr<GameEntity>);
+
 	static std::shared_ptr<GameEntity> Spawn(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial);
 	static std::shared_ptr<GameEntity> Spawn(std::string _name, std::string _meshName, std::string _materialName);
 	GameEntity& MoveTo(float x, float y, float z);
@@ -28,6 +31,8 @@ public:
 	GameEntity& UniformScaleBy(float factor);
 	GameEntity& StartInactive();
 	static std::shared_ptr<GameEntity> PopEntity(std::string _name);
+	static void IterateOverActive(Iterator func);
+	static std::vector<std::shared_ptr<GameEntity>> GetInstances();
 
 	GameEntity(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial);
 	std::shared_ptr <Transform> GetTransform();

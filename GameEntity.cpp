@@ -57,6 +57,20 @@ std::shared_ptr<GameEntity> GameEntity::PopEntity(std::string _name)
 	return entity;
 }
 
+void GameEntity::IterateOverActive(Iterator func)
+{
+	for (const auto& [key, value] : Entities)
+		func(value);
+}
+
+std::vector<std::shared_ptr<GameEntity>> GameEntity::GetInstances()
+{
+	std::vector<std::shared_ptr<GameEntity>> values;
+	values.reserve(Entities.size());
+	for (const auto& [key, value] : Entities)
+		values.push_back(value);
+	return values;
+}
 #pragma endregion
 
 GameEntity::GameEntity(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial)
