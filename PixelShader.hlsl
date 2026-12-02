@@ -20,9 +20,7 @@ Texture2D ShadowMap         : register(t4);
 SamplerState BasicSampler   : register(s0);
 
 float4 main(VertexToPixel input) : SV_TARGET
-{
-    input.shadowMapPos /= input.shadowMapPos.w;
-    
+{    
     // Perform the perspective divide (divide by W) ourselves
     input.shadowMapPos /= input.shadowMapPos.w;
     

@@ -122,6 +122,7 @@ void GameEntity::DrawEntities(VertexShaderData& vsData, PixelColorBuffer& psData
 		Helpers::FillAndBindNextConstantBuffer(&psData, sizeof(psData), D3D11_PIXEL_SHADER, 0);
 
 		currentEntity.GetMaterial()->BindTexturesAndSamplers();
+		Graphics::Context->PSSetShaderResources(4, 1, Graphics::shadowSRV.GetAddressOf());
 		currentEntity.Draw();
 	}
 }

@@ -59,7 +59,6 @@ ComPtr<ID3D11SamplerState> samplerState;
 // -- Temp Variables for current Assignment --
 #define SHADOW_MAP_RESOLUTION 1024
 ComPtr<ID3D11DepthStencilView> shadowDSV;
-ComPtr<ID3D11ShaderResourceView> shadowSRV;
 DirectX::XMFLOAT4X4 lightViewMatrix;
 DirectX::XMFLOAT4X4 lightProjectionMatrix;
 ComPtr<ID3D11Texture2D> shadowTexture;
@@ -100,7 +99,7 @@ static void SHADOW_WORK(Light l)
 	Graphics::Device->CreateShaderResourceView(
 		shadowTexture.Get(),
 		&srvDesc,
-		shadowSRV.GetAddressOf());
+		Graphics::shadowSRV.GetAddressOf());
 
 	XMVECTOR lightDirection = XMLoadFloat3(&l.Direction);
 	XMMATRIX lightView = XMMatrixLookToLH(
@@ -340,7 +339,7 @@ static void ImGuiUpdate(float deltaTime)
 static void BuildUI(float deltaTime)
 {
 	ImGui::Begin("Inspector"); {
-		ImGui::Image(shadowSRV.Get(), ImVec2(512, 512));
+		ImGui::Image(Graphics::shadowSRV.Get(), ImVec2(512, 512));
 		if (ImGui::CollapsingHeader("GameEntities")) {
 			ImGui::Indent();
 			GameEntity::InspectAll();
