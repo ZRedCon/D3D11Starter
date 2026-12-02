@@ -31,7 +31,6 @@ float4 main(VertexToPixel input) : SV_TARGET
     
     // Grab the distances we need: light-to-pixel and closest-surface
     float distToLight = input.shadowMapPos.z;
-    float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
     
     // Get a ratio of comparison results using SampleCmpLevelZero()
     float shadowAmount = ShadowMap.SampleCmpLevelZero(

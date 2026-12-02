@@ -116,7 +116,7 @@ static void SHADOW_WORK(Light l)
 		XMVectorSet(0, 1, 0, 0));
 	XMStoreFloat4x4(&lightViewMatrix, lightView);
 
-	auto lightProjectionSize = 15.0f;
+	auto lightProjectionSize = 20.0f;
 	XMMATRIX lightProjection = XMMatrixOrthographicLH(
 		lightProjectionSize,
 		lightProjectionSize,
@@ -388,18 +388,18 @@ void Game::Update(float deltaTime, float totalTime)
 	Graphics::psData.elaspedTime = totalTime;
 
 	GameEntity::Get("Ball")->GetTransform()->
-		SetPosition(4 * std::cos(totalTime), 2.0f + std::sin(totalTime), 3.9 * std::sin(totalTime))
-		.SetRotation(0.0, -totalTime * 5, 0.2);
+		SetPosition(4 * std::cos(totalTime), 2.0f + std::sin(totalTime), 3.9f * std::sin(totalTime))
+		.SetRotation(0.0f, -totalTime * 5, 0.2f);
 
 	GameEntity::Get("Box")->GetTransform()->
-		SetPosition(10 * std::cos(totalTime * 0.7), 1.2f + std::cos(totalTime * 0.7), 9.5 * std::sin(totalTime * 0.7))
-		.SetRotation(0.0, -totalTime * 2, 0.4);
+		SetPosition(10 * std::cos(totalTime * 0.7), 1.2f + std::cos(totalTime * 0.7f), 9.5f * std::sin(totalTime * 0.7f))
+		.SetRotation(0.0f, -totalTime * 2, 0.4f);
 
 	GameEntity::Get("Coil")->GetTransform()->
 		SetScale(
-			std::abs(std::cos(totalTime * 9.0)) * 0.5 + 0.5,
-			std::abs(std::sin(totalTime * 9.0)) * 0.5 + 0.5,
-			std::abs(std::cos(totalTime * 9.0)) * 0.5 + 0.5);
+			std::abs(std::cos(totalTime * 9.0f)) * 0.5f + 0.5f,
+			std::abs(std::sin(totalTime * 9.0f)) * 0.5f + 0.5f,
+			std::abs(std::cos(totalTime * 9.0f)) * 0.5f + 0.5f);
 
 	if (Input::KeyDown(VK_ESCAPE)) Window::Quit();
 }
