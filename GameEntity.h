@@ -34,6 +34,7 @@ public:
 	static void IterateOverActive(std::function<void(std::shared_ptr<GameEntity>)> func);
 	static std::vector<std::shared_ptr<GameEntity>> GetInstances();
 	static std::vector<std::shared_ptr<GameEntity>> GetActiveEntities();
+	static std::shared_ptr<GameEntity> Get(std::string _name);
 
 	GameEntity(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial);
 	std::shared_ptr <Transform> GetTransform();

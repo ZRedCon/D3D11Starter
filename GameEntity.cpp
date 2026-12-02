@@ -86,6 +86,8 @@ std::vector<std::shared_ptr<GameEntity>> GameEntity::GetActiveEntities()
 	return values;
 }
 
+std::shared_ptr<GameEntity> GameEntity::Get(std::string _name) { return Entities.at(_name); }
+
 #pragma endregion
 
 GameEntity::GameEntity(std::string _name, std::shared_ptr<Mesh> startMesh, std::shared_ptr<Material> startMaterial)

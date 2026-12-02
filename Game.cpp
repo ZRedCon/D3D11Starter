@@ -234,15 +234,15 @@ Game::Game()
 
 		GameEntity::Spawn("Ball", "sphere", "paint")->
 			MoveToEntity("Floor")
-			.MoveBy(2.0f, 2.0f, 0.0f);
+			.MoveBy(2.0f, 4.0f, 0.0f);
 
 		GameEntity::Spawn("Coil", "helix", "rough")->
 			MoveToEntity("Floor")
-			.MoveBy(0.0f, 2.0f, 0.0f);
+			.MoveBy(0.0f, 4.0f, 0.0f);
 
 		GameEntity::Spawn("Box", "cube", "wood")->
 			MoveToEntity("Floor")
-			.MoveBy(-2.0f, 2.0f, 0.0f);
+			.MoveBy(-2.0f, 4.0f, 0.0f);
 	}
 	
 	// Make the cameras
@@ -356,7 +356,6 @@ static void ImGuiUpdate(float deltaTime)
 static void BuildUI(float deltaTime)
 {
 	ImGui::Begin("Inspector"); {
-		ImGui::Image(Graphics::shadowSRV.Get(), ImVec2(512, 512));
 		if (ImGui::CollapsingHeader("GameEntities")) {
 			ImGui::Indent();
 			GameEntity::InspectAll();
@@ -387,6 +386,20 @@ void Game::Update(float deltaTime, float totalTime)
 
 	Camera::GetCurrentCamera()->Update(deltaTime);
 	Graphics::psData.elaspedTime = totalTime;
+
+	GameEntity::Get("Ball")->GetTransform()->
+		SetPosition(4 * std::cos(totalTime), 2.0f + std::sin(totalTime), 3.9 * std::sin(totalTime))
+		.SetRotation(0.0, -totalTime * 5, 0.2);
+
+	GameEntity::Get("Box")->GetTransform()->
+		SetPosition(10 * std::cos(totalTime * 0.7), 1.2f + std::cos(totalTime * 0.7), 9.5 * std::sin(totalTime * 0.7))
+		.SetRotation(0.0, -totalTime * 2, 0.4);
+
+	GameEntity::Get("Coil")->GetTransform()->
+		SetScale(
+			std::abs(std::cos(totalTime * 9.0)) * 0.5 + 0.5,
+			std::abs(std::sin(totalTime * 9.0)) * 0.5 + 0.5,
+			std::abs(std::cos(totalTime * 9.0)) * 0.5 + 0.5);
 
 	if (Input::KeyDown(VK_ESCAPE)) Window::Quit();
 }
