@@ -340,6 +340,7 @@ static void ImGuiUpdate(float deltaTime)
 static void BuildUI(float deltaTime)
 {
 	ImGui::Begin("Inspector"); {
+		ImGui::Image(shadowSRV.Get(), ImVec2(512, 512));
 		if (ImGui::CollapsingHeader("GameEntities")) {
 			ImGui::Indent();
 			GameEntity::InspectAll();
