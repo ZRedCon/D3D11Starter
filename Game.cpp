@@ -51,7 +51,9 @@ static std::wstring ASSETS_PATH = L"../../Assets/";
 bool displayDemoPanel = true;
 
 ComPtr<ID3D11VertexShader> vertexShader;
-ComPtr< ID3D11PixelShader> pixelShader;
+ComPtr<ID3D11PixelShader> pixelShader;
+
+ComPtr<ID3D11VertexShader> shadowVS;
 ComPtr<ID3D11SamplerState> samplerState;
 
 // -- Temp Variables for current Assignment --
@@ -59,7 +61,7 @@ ComPtr<ID3D11SamplerState> samplerState;
 ComPtr<ID3D11DepthStencilView> shadowDSV;
 ComPtr<ID3D11ShaderResourceView> shadowSRV;
 DirectX::XMFLOAT4X4 lightViewMatrix;
-DirectX::XMFLOAT4X4 lightViewProjectionMatrix;
+DirectX::XMFLOAT4X4 lightProjectionMatrix;
 ComPtr<ID3D11Texture2D> shadowTexture;
 
 static void SHADOW_WORK(Light l)
@@ -105,6 +107,7 @@ static void SHADOW_WORK(Light l)
 		-lightDirection * 20,
 		lightDirection,
 		XMVectorSet(0, 1, 0, 0));
+	XMStoreFloat4x4(&lightViewMatrix, lightView);
 
 	auto lightProjectionSize = 15.0f;
 	XMMATRIX lightProjection = XMMatrixOrthographicLH(
@@ -112,6 +115,7 @@ static void SHADOW_WORK(Light l)
 		lightProjectionSize,
 		1.0f,
 		100.0f);
+	XMStoreFloat4x4(&lightProjectionMatrix, lightProjection);
 }
 
 static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
@@ -209,7 +213,7 @@ Game::Game()
 	// Make the entities
 	{
 		GameEntity::Spawn("Floor", "quad", "wood")->
-			MoveTo(0.0f, -2.0f, 10.0f)
+			MoveTo(0.0f, -2.0f, 0.0f)
 			.UniformScaleBy(10.0f);
 
 		GameEntity::Spawn("Ball", "sphere", "paint")->
@@ -227,9 +231,7 @@ Game::Game()
 	
 	// Make the cameras
 	{
-		Camera::Create("1", Window::AspectRatio(), XMFLOAT3(0, 0, -1));
-		Camera::Create("2", Window::AspectRatio(), XMFLOAT3(1, 1, -4))->
-			SetFOV( 0.7f );
+		Camera::Create("1", Window::AspectRatio(), XMFLOAT3(0, 0, -11));
 	}
 
 	// Make the light(s)
@@ -248,6 +250,7 @@ Game::Game()
 			.SetColor(0.2f, 0.85f, 0.3f);
 
 		LightObject::PlaceLightsInPS(Graphics::psData);
+		SHADOW_WORK(l0);
 	}
 }
 
@@ -261,9 +264,10 @@ Game::~Game()
 
 void Game::LoadShaders()
 {
-	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob;
+	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob, shadowBlob;
 	vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
 	pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
+	LoadVertexShader(L"ShadowsVS.cso", shadowBlob);
 
 	// Input layout stuff
 	{
@@ -391,9 +395,7 @@ void Game::Draw(float deltaTime, float totalTime)
 		viewport.Height = (float)SHADOW_MAP_RESOLUTION;
 		viewport.MaxDepth = 1.0f;
 		Graphics::Context->RSSetViewports(1, &viewport);
-
-		ComPtr<ID3DBlob> shadowBlob;
-		Graphics::Context->VSSetShader(LoadVertexShader(L"ShadowVS.cso", shadowBlob).Get(), 0, 0);
+		Graphics::Context->VSSetShader(shadowVS.Get(), 0, 0);
 
 		struct ShadowVSData
 		{
@@ -404,15 +406,21 @@ void Game::Draw(float deltaTime, float totalTime)
 
 		ShadowVSData vsData{};
 		vsData.view = lightViewMatrix;
-		vsData.proj = lightViewProjectionMatrix;
+		vsData.proj = lightProjectionMatrix;
 		
-		for (auto& entity : GameEntity::GetInstances())
-		{
+		GameEntity::IterateOverActive([&vsData](std::shared_ptr<GameEntity> entity) -> void {
 			vsData.world = entity->GetTransform()->GetWorldMatrix();
 			Helpers::FillAndBindNextConstantBuffer(&vsData, sizeof(vsData), D3D11_VERTEX_SHADER, 0); // Shortened for space
-			
 			entity->Draw();
-		}
+		});
+
+		viewport.Width = (float)Window::Width();
+		viewport.Height = (float)Window::Height();
+		Graphics::Context->RSSetViewports(1, &viewport);
+		Graphics::Context->OMSetRenderTargets(
+			1,
+			Graphics::BackBufferRTV.GetAddressOf(),
+			Graphics::DepthBufferDSV.Get());
 	}
 
 	Graphics::vsData.view = Camera::GetCurrentCamera()->GetViewMatrix();
