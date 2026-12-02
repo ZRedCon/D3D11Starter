@@ -52,8 +52,8 @@ bool displayDemoPanel = true;
 
 ComPtr<ID3D11VertexShader> vertexShader;
 ComPtr<ID3D11PixelShader> pixelShader;
-
 ComPtr<ID3D11VertexShader> shadowVS;
+
 ComPtr<ID3D11SamplerState> samplerState;
 
 // -- Temp Variables for current Assignment --
@@ -267,7 +267,7 @@ void Game::LoadShaders()
 	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob, shadowBlob;
 	vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
 	pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
-	LoadVertexShader(L"ShadowsVS.cso", shadowBlob);
+	shadowVS = LoadVertexShader(L"ShadowsVS.cso", shadowBlob);
 
 	// Input layout stuff
 	{
@@ -408,6 +408,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		ShadowVSData vsData{};
 		vsData.view = lightViewMatrix;
 		vsData.proj = lightProjectionMatrix;
+		Graphics::vsData.lightView = lightViewMatrix;
+		Graphics::vsData.lightProjection = lightProjectionMatrix;
 		
 		GameEntity::IterateOverActive([&vsData](std::shared_ptr<GameEntity> entity) -> void {
 			vsData.world = entity->GetTransform()->GetWorldMatrix();
