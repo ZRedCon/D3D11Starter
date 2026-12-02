@@ -17,6 +17,7 @@ namespace Graphics
 	inline VertexShaderData vsData;
 	inline PixelColorBuffer psData;
 	inline Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> shadowSRV;
+	inline Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowSampler;
 
 	// Primary D3D11 API objects
 	inline Microsoft::WRL::ComPtr<ID3D11Device1> Device;

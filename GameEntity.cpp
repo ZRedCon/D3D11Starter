@@ -123,6 +123,7 @@ void GameEntity::DrawEntities(VertexShaderData& vsData, PixelColorBuffer& psData
 
 		currentEntity.GetMaterial()->BindTexturesAndSamplers();
 		Graphics::Context->PSSetShaderResources(4, 1, Graphics::shadowSRV.GetAddressOf());
+		Graphics::Context->PSSetSamplers(1, 1, Graphics::shadowSampler.GetAddressOf());
 		currentEntity.Draw();
 	}
 }

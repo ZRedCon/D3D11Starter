@@ -18,6 +18,7 @@ Texture2D MetalnessMap      : register(t3);
 Texture2D ShadowMap         : register(t4);
 
 SamplerState BasicSampler   : register(s0);
+SamplerComparisonState ShadowSampler  : register(s1);
 
 float4 main(VertexToPixel input) : SV_TARGET
 {    
@@ -32,9 +33,11 @@ float4 main(VertexToPixel input) : SV_TARGET
     float distToLight = input.shadowMapPos.z;
     float distShadowMap = ShadowMap.Sample(BasicSampler, shadowUV).r;
     
-    // For testing, just return black where there are shadows.
-    if (distShadowMap < distToLight)
-        return float4(0, 0, 0, 1);
+    // Get a ratio of comparison results using SampleCmpLevelZero()
+    float shadowAmount = ShadowMap.SampleCmpLevelZero(
+        ShadowSampler,
+        shadowUV,
+        distToLight).r;
     
     float2 adjustedUV = input.uv * uvScale + uvOffset;
      
@@ -56,7 +59,10 @@ float4 main(VertexToPixel input) : SV_TARGET
     for (int i = 0; i < 5; i++)
     {
         sumOfLights += lightCalc(light1[i], input, cameraPosition, surfaceColor.rgb, roughness, metalness, f0);
-
+        if (i == 0)
+        {
+            sumOfLights *= shadowAmount;
+        }
     }
     
     return gammaCorrect(AS_4(ambientTerm + sumOfLights));

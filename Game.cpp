@@ -62,6 +62,7 @@ ComPtr<ID3D11DepthStencilView> shadowDSV;
 DirectX::XMFLOAT4X4 lightViewMatrix;
 DirectX::XMFLOAT4X4 lightProjectionMatrix;
 ComPtr<ID3D11Texture2D> shadowTexture;
+ComPtr<ID3D11RasterizerState> shadowRasterizer;
 
 static void SHADOW_WORK(Light l)
 {
@@ -79,6 +80,13 @@ static void SHADOW_WORK(Light l)
 	shadowDesc.Usage = D3D11_USAGE_DEFAULT;
 	Graphics::Device->CreateTexture2D(&shadowDesc, 0, shadowTexture.GetAddressOf());
 
+	D3D11_RASTERIZER_DESC shadowRastDesc = {};
+	shadowRastDesc.FillMode = D3D11_FILL_SOLID;
+	shadowRastDesc.CullMode = D3D11_CULL_BACK;
+	shadowRastDesc.DepthClipEnable = false; // Keep out-of-frustum objects!
+	shadowRastDesc.DepthBias = 1000; // Min. precision units, not world units!
+	shadowRastDesc.SlopeScaledDepthBias = 1.0f; // Bias more based on slope
+	Graphics::Device->CreateRasterizerState(&shadowRastDesc, &shadowRasterizer);
 
 	// Create the depth/stencil view
 	D3D11_DEPTH_STENCIL_VIEW_DESC shadowDSDesc = {};
@@ -115,6 +123,15 @@ static void SHADOW_WORK(Light l)
 		1.0f,
 		100.0f);
 	XMStoreFloat4x4(&lightProjectionMatrix, lightProjection);
+
+	D3D11_SAMPLER_DESC shadowSampDesc = {};
+	shadowSampDesc.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR;
+	shadowSampDesc.ComparisonFunc = D3D11_COMPARISON_LESS;
+	shadowSampDesc.AddressU = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.AddressV = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.AddressW = D3D11_TEXTURE_ADDRESS_BORDER;
+	shadowSampDesc.BorderColor[0] = 1.0f; // Only need the first component
+	Graphics::Device->CreateSamplerState(&shadowSampDesc, &Graphics::shadowSampler);
 }
 
 static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
@@ -409,6 +426,8 @@ void Game::Draw(float deltaTime, float totalTime)
 		vsData.proj = lightProjectionMatrix;
 		Graphics::vsData.lightView = lightViewMatrix;
 		Graphics::vsData.lightProjection = lightProjectionMatrix;
+
+		Graphics::Context->RSSetState(shadowRasterizer.Get());
 		
 		GameEntity::IterateOverActive([&vsData](std::shared_ptr<GameEntity> entity) -> void {
 			vsData.world = entity->GetTransform()->GetWorldMatrix();
@@ -423,6 +442,8 @@ void Game::Draw(float deltaTime, float totalTime)
 			1,
 			Graphics::BackBufferRTV.GetAddressOf(),
 			Graphics::DepthBufferDSV.Get());
+
+		Graphics::Context->RSSetState(0);
 	}
 
 	Graphics::vsData.view = Camera::GetCurrentCamera()->GetViewMatrix();
@@ -456,5 +477,8 @@ void Game::Draw(float deltaTime, float totalTime)
 			1,
 			Graphics::BackBufferRTV.GetAddressOf(),
 			Graphics::DepthBufferDSV.Get());
+
+		std::array<ID3D11ShaderResourceView*, 128> shaderCleaner{};
+		Graphics::Context->PSSetShaderResources(0, 128, &shaderCleaner[0]);
 	}
 }
