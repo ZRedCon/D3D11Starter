@@ -20,7 +20,6 @@ namespace Graphics
 		BOOL isFullscreen = false;
 
 		D3D_FEATURE_LEVEL featureLevel{};
-
 	}
 }
 

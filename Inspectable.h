@@ -40,6 +40,7 @@ public:
 		return it != instances.end();
 	}
 
+	// Gets a reference with the name
 	static std::shared_ptr<T> Get(const std::string& key)
 	{
 		auto it = instances.find(key);
@@ -47,6 +48,13 @@ public:
 
 		if constexpr (std::is_constructible_v<T, const std::string&>) return Create(key);
 		else return nullptr;
+	}
+
+	// Behaves like Get, but can only retrive an instance, not create
+	static std::shared_ptr<T> Fetch(const std::string& key)
+	{
+		auto it = instances.find(key);
+		return it != instances.end() ? it->second : nullptr;
 	}
 
 	static std::vector<std::shared_ptr<T>> GetInstances()

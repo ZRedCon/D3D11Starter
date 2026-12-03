@@ -11,6 +11,7 @@
 #include "Graphics.h"
 #include "Vertex.h"
 #include "Texture2D.h"
+#include "SamplerCon.h"
 
 #include "Inspectable.h"
 
@@ -43,8 +44,10 @@ public:
 
 
 	Material& AddTextureSRVAndSampler(unsigned int slot, SRVPtr srv, ComPtr<ID3D11SamplerState> sampler);
+	Material& AddTextureSRVAndSampler(unsigned int slot, SRVPtr srv, std::string samplerName);
 	Material& AddTextureSRV(unsigned int slot, SRVPtr srv);
 	Material& AddSampler(unsigned int slot, ComPtr<ID3D11SamplerState> sampler);
+	Material& AddSampler(std::string samplerName, unsigned int slot);
 
 	void BindTexturesAndSamplers();
 

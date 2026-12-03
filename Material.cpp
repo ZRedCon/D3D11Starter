@@ -60,6 +60,11 @@ Material& Material::AddTextureSRVAndSampler(unsigned int slot, SRVPtr srv, ComPt
 	return *this;
 }
 
+Material& Material::AddTextureSRVAndSampler(unsigned int slot, SRVPtr srv, std::string samplerName)
+{
+	return AddTextureSRVAndSampler(slot, srv, SamplerCon::Fetch(samplerName)->Sampler());
+}
+
 Material& Material::AddTextureSRV(unsigned int slot, SRVPtr srv)
 {
 	textureSRVs[ slot ] = srv;
@@ -70,6 +75,11 @@ Material& Material::AddSampler(unsigned int slot, ComPtr<ID3D11SamplerState> sam
 {
 	samplers[ slot ] = sampler;
 	return *this;
+}
+
+Material& Material::AddSampler(std::string samplerName, unsigned int slot)
+{ 
+	return AddSampler(slot, SamplerCon::Fetch(samplerName)->Sampler());
 }
 
 void Material::BindTexturesAndSamplers()

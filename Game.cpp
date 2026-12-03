@@ -30,6 +30,7 @@
 #include <vector>
 #include <string>
 #include "Sky.h"
+#include "SamplerCon.h"
 
 // The Color mode for the project: (DARKMODE / LIGHTMODE)
 #define DARKMODE
@@ -53,16 +54,25 @@ bool displayDemoPanel = true;
 ComPtr<ID3D11VertexShader> vertexShader;
 ComPtr<ID3D11PixelShader> pixelShader;
 ComPtr<ID3D11VertexShader> shadowVS;
-
-ComPtr<ID3D11SamplerState> samplerState;
+ComPtr<ID3D11VertexShader> fullscreenVS;
+ComPtr<ID3D11PixelShader> blurPS;
 
 // -- Temp Variables for current Assignment --
+// Shadows
 #define SHADOW_MAP_RESOLUTION 1024
 ComPtr<ID3D11DepthStencilView> shadowDSV;
 DirectX::XMFLOAT4X4 lightViewMatrix;
 DirectX::XMFLOAT4X4 lightProjectionMatrix;
 ComPtr<ID3D11Texture2D> shadowTexture;
 ComPtr<ID3D11RasterizerState> shadowRasterizer;
+// Post Processing
+// Resources that are shared among all post processes
+Microsoft::WRL::ComPtr<ID3D11SamplerState> ppSampler;
+Microsoft::WRL::ComPtr<ID3D11VertexShader> ppVS;
+// Resources that are tied to a particular post process
+Microsoft::WRL::ComPtr<ID3D11PixelShader> ppPS;
+Microsoft::WRL::ComPtr<ID3D11RenderTargetView> ppRTV; // For rendering
+Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ppSRV; // For sampling
 
 static void SHADOW_WORK(Light l)
 {
@@ -134,6 +144,43 @@ static void SHADOW_WORK(Light l)
 	Graphics::Device->CreateSamplerState(&shadowSampDesc, &Graphics::shadowSampler);
 }
 
+static void BLUR_WORK()
+{
+	// Describe the texture we're creating
+	D3D11_TEXTURE2D_DESC textureDesc = {};
+	textureDesc.Width = Window::Width();
+	textureDesc.Height = Window::Height();
+	textureDesc.ArraySize = 1;
+	textureDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+	textureDesc.CPUAccessFlags = 0;
+	textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	textureDesc.MipLevels = 1;
+	textureDesc.MiscFlags = 0;
+	textureDesc.SampleDesc.Count = 1;
+	textureDesc.SampleDesc.Quality = 0;
+	textureDesc.Usage = D3D11_USAGE_DEFAULT;
+	// Create the resource (no need to track it after the views are created below)
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> ppTexture;
+	Graphics::Device->CreateTexture2D(&textureDesc, 0, ppTexture.GetAddressOf());
+
+	// Create the Render Target View
+	D3D11_RENDER_TARGET_VIEW_DESC rtvDesc = {};
+	rtvDesc.Format = textureDesc.Format;
+	rtvDesc.Texture2D.MipSlice = 0;
+	rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+	Graphics::Device->CreateRenderTargetView(
+		ppTexture.Get(),
+		&rtvDesc,
+		ppRTV.ReleaseAndGetAddressOf());
+	// Create the Shader Resource View
+	// By passing it a null description for the SRV, we
+	// get a "default" SRV that has access to the entire resource
+	Graphics::Device->CreateShaderResourceView(
+		ppTexture.Get(),
+		0,
+		ppSRV.ReleaseAndGetAddressOf());
+}
+
 static ComPtr<ID3D11VertexShader> LoadVertexShader(const wchar_t* path, ComPtr<ID3DBlob>& blob)
 {
 	ComPtr<ID3D11VertexShader> vertexShader;
@@ -172,10 +219,26 @@ Game::Game()
 
 	LoadShaders();
 
+	// Create Samplers
+	{
+		SamplerCon::Create("generic")->
+			AddrUVW(D3D11_TEXTURE_ADDRESS_WRAP)
+			.Filter(D3D11_FILTER_ANISOTROPIC)
+			.MaxAnisotropy(16)
+			.MaxLOD(D3D11_FLOAT32_MAX)
+			.CreateSamplerState();
+
+		SamplerCon::Create("post-process")->
+			AddrUVW(D3D11_TEXTURE_ADDRESS_CLAMP)
+			.Filter(D3D11_FILTER_MIN_MAG_MIP_LINEAR)
+			.MaxLOD(D3D11_FLOAT32_MAX)
+			.CreateSamplerState();
+	}
+
 	Graphics::Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	Graphics::Context->IASetInputLayout(inputLayout.Get());
 
-	// ImGui init
+	// ImGui
 	{
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
@@ -198,7 +261,7 @@ Game::Game()
 	{
 		Material::Get("cobblestone")->
 			SetShaders(pixelShader, vertexShader)
-			.AddSampler(0, samplerState)
+			.AddSampler("generic", 0)
 			.StorePBRTextures(L"PBR/cobblestone", L".png");
 
 		Material::CopyFrom("cobblestone", "bronze")->StorePBRTextures(L"PBR/bronze", L".png");
@@ -220,7 +283,7 @@ Game::Game()
 		Mesh::Create("quad_double_sided", GetAssetPath(L"Meshes/quad_double_sided.bobj"));
 
 		ComPtr<ID3DBlob> skyVSBlob, skyPSBlob;
-		Sky::MakeSky(Mesh::Get("cube"), samplerState,
+		Sky::MakeSky(Mesh::Get("cube"), SamplerCon::Fetch("generic")->Sampler(),
 			LoadVertexShader(L"SkyVertexShader.cso", skyVSBlob),
 			LoadPixelShader(L"SkyPixelShader.cso", skyPSBlob),
 			MakeSkyPaths(L"Textures/Skies/Planet/"));
@@ -268,6 +331,8 @@ Game::Game()
 		LightObject::PlaceLightsInPS(Graphics::psData);
 		SHADOW_WORK(l0);
 	}
+
+	BLUR_WORK();
 }
 
 Game::~Game()
@@ -280,10 +345,12 @@ Game::~Game()
 
 void Game::LoadShaders()
 {
-	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob, shadowBlob;
+	ComPtr<ID3DBlob> vertexShaderBlob, pixelShaderBlob, shadowBlob, fullScreenBlob, blurBlob;
 	vertexShader = LoadVertexShader(L"VertexShader.cso", vertexShaderBlob);
 	pixelShader = LoadPixelShader(L"PixelShader.cso", pixelShaderBlob);
 	shadowVS = LoadVertexShader(L"ShadowsVS.cso", shadowBlob);
+	fullscreenVS = LoadVertexShader(L"FullScreenVS.cso", fullScreenBlob);
+	blurPS = LoadPixelShader(L"PostProcessPS.cso", blurBlob);
 
 	// Input layout stuff
 	{
@@ -315,15 +382,6 @@ void Game::LoadShaders()
 			vertexShaderBlob->GetBufferSize(),		// Size of the shader code that uses this layout
 			inputLayout.GetAddressOf());			// Address of the resulting ID3D11InputLayout pointer
 	}
-
-	D3D11_SAMPLER_DESC sampDesc = {};
-	sampDesc.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
-	sampDesc.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-	sampDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-	sampDesc.Filter = D3D11_FILTER_ANISOTROPIC;
-	sampDesc.MaxAnisotropy = 16;
-	sampDesc.MaxLOD = D3D11_FLOAT32_MAX;
-	Graphics::Device->CreateSamplerState(&sampDesc, samplerState.GetAddressOf());
 }
 
 void Game::OnResize()
@@ -392,7 +450,7 @@ void Game::Update(float deltaTime, float totalTime)
 		.SetRotation(0.0f, -totalTime * 5, 0.2f);
 
 	GameEntity::Get("Box")->GetTransform()->
-		SetPosition(10 * std::cos(totalTime * 0.7), 1.2f + std::cos(totalTime * 0.7f), 9.5f * std::sin(totalTime * 0.7f))
+		SetPosition(10 * std::cos(totalTime * 0.7f), 1.2f + std::cos(totalTime * 0.7f), 9.5f * std::sin(totalTime * 0.7f))
 		.SetRotation(0.0f, -totalTime * 2, 0.4f);
 
 	GameEntity::Get("Coil")->GetTransform()->
@@ -413,6 +471,10 @@ void Game::Draw(float deltaTime, float totalTime)
 		// Clear the back buffer (erase what's on screen) and depth buffer
 		Graphics::Context->ClearRenderTargetView(Graphics::BackBufferRTV.Get(), &Graphics::BackgroundColor.x);
 		Graphics::Context->ClearDepthStencilView(Graphics::DepthBufferDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+		
+		// Pre-Render
+		Graphics::Context->ClearRenderTargetView(ppRTV.Get(), &Graphics::BackgroundColor.x);
+		Graphics::Context->OMSetRenderTargets(1, ppRTV.GetAddressOf(), Graphics::DepthBufferDSV.Get());
 
 		// Shadows
 		Graphics::Context->ClearDepthStencilView(shadowDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
@@ -493,5 +555,17 @@ void Game::Draw(float deltaTime, float totalTime)
 
 		std::array<ID3D11ShaderResourceView*, 128> shaderCleaner{};
 		Graphics::Context->PSSetShaderResources(0, 128, &shaderCleaner[0]);
+	}
+
+	// Post Render
+	{
+		Graphics::Context->OMSetRenderTargets(1, Graphics::BackBufferRTV.GetAddressOf(), 0);
+		// Activate shaders and bind resources
+		Graphics::Context->VSSetShader(fullscreenVS.Get(), 0, 0);
+		Graphics::Context->PSSetShader(blurPS.Get(), 0, 0);
+		Graphics::Context->PSSetShaderResources(0, 1, ppSRV.GetAddressOf());
+		Graphics::Context->PSSetSamplers(0, 1, ppSampler.GetAddressOf());
+		// Also set any required cbuffer data here! (not shown)
+		Graphics::Context->Draw(3, 0); // Draw exactly 3 vertices (one triangle)
 	}
 }
