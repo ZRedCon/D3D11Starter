@@ -25,3 +25,9 @@ struct PixelColorBuffer {
 	float elaspedTime;
 	DirectX::XMFLOAT3 ambiantColor;
 };
+
+struct PostProcessShaderData {
+	int blurRadius;
+	float pixelWidth;
+	float pixelHeight;
+};

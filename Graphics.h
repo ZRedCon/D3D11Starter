@@ -16,6 +16,7 @@ namespace Graphics
 	inline DirectX::XMFLOAT4 BackgroundColor = DirectX::XMFLOAT4(0.01f, 0.02f, 0.03f, 0.0f);
 	inline VertexShaderData vsData;
 	inline PixelColorBuffer psData;
+	inline PostProcessShaderData ppData;
 	inline Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> shadowSRV;
 	inline Microsoft::WRL::ComPtr<ID3D11SamplerState> shadowSampler;
 

@@ -58,6 +58,7 @@ ComPtr<ID3D11VertexShader> fullscreenVS;
 ComPtr<ID3D11PixelShader> blurPS;
 
 // -- Temp Variables for current Assignment --
+// 
 // Shadows
 #define SHADOW_MAP_RESOLUTION 1024
 ComPtr<ID3D11DepthStencilView> shadowDSV;
@@ -65,12 +66,10 @@ DirectX::XMFLOAT4X4 lightViewMatrix;
 DirectX::XMFLOAT4X4 lightProjectionMatrix;
 ComPtr<ID3D11Texture2D> shadowTexture;
 ComPtr<ID3D11RasterizerState> shadowRasterizer;
+
 // Post Processing
-// Resources that are shared among all post processes
-Microsoft::WRL::ComPtr<ID3D11SamplerState> ppSampler;
-Microsoft::WRL::ComPtr<ID3D11VertexShader> ppVS;
+float blurRadius = 1.0;
 // Resources that are tied to a particular post process
-Microsoft::WRL::ComPtr<ID3D11PixelShader> ppPS;
 Microsoft::WRL::ComPtr<ID3D11RenderTargetView> ppRTV; // For rendering
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ppSRV; // For sampling
 
@@ -387,6 +386,7 @@ void Game::LoadShaders()
 void Game::OnResize()
 {
 	Camera::UpdateAllCamerasProjMatrix();
+	BLUR_WORK();
 }
 
 static void ImGuiUpdate(float deltaTime)
@@ -414,6 +414,11 @@ static void ImGuiUpdate(float deltaTime)
 static void BuildUI(float deltaTime)
 {
 	ImGui::Begin("Inspector"); {
+		if (ImGui::CollapsingHeader("Post Processing")) {
+			ImGui::Indent();
+			ImGui::DragFloat("Blur", &blurRadius, 1.0f, 0.0f, 20.0f);
+			ImGui::Unindent();
+		}
 		if (ImGui::CollapsingHeader("GameEntities")) {
 			ImGui::Indent();
 			GameEntity::InspectAll();
@@ -474,7 +479,6 @@ void Game::Draw(float deltaTime, float totalTime)
 		
 		// Pre-Render
 		Graphics::Context->ClearRenderTargetView(ppRTV.Get(), &Graphics::BackgroundColor.x);
-		Graphics::Context->OMSetRenderTargets(1, ppRTV.GetAddressOf(), Graphics::DepthBufferDSV.Get());
 
 		// Shadows
 		Graphics::Context->ClearDepthStencilView(shadowDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
@@ -515,7 +519,7 @@ void Game::Draw(float deltaTime, float totalTime)
 		Graphics::Context->RSSetViewports(1, &viewport);
 		Graphics::Context->OMSetRenderTargets(
 			1,
-			Graphics::BackBufferRTV.GetAddressOf(),
+			ppRTV.GetAddressOf(),
 			Graphics::DepthBufferDSV.Get());
 
 		Graphics::Context->RSSetState(0);
@@ -537,6 +541,23 @@ void Game::Draw(float deltaTime, float totalTime)
 		Helpers::FillAndBindNextConstantBuffer(&skyData, sizeof(skyData), D3D11_VERTEX_SHADER, 0);
 		Sky::GetInstance()->Draw();
 
+		// Post Render
+		{
+			Graphics::ppData.blurRadius = blurRadius;
+			Graphics::ppData.pixelWidth = 1.0f / Window::Width();
+			Graphics::ppData.pixelHeight = 1.0f / Window::Height();
+			Helpers::FillAndBindNextConstantBuffer(&Graphics::ppData, sizeof(Graphics::ppData), D3D11_PIXEL_SHADER, 0);
+
+			Graphics::Context->OMSetRenderTargets(1, Graphics::BackBufferRTV.GetAddressOf(), 0);
+			// Activate shaders and bind resources
+			Graphics::Context->VSSetShader(fullscreenVS.Get(), 0, 0);
+			Graphics::Context->PSSetShader(blurPS.Get(), 0, 0);
+			Graphics::Context->PSSetShaderResources(0, 1, ppSRV.GetAddressOf());
+			Graphics::Context->PSSetSamplers(0, 1, &SamplerCon::Fetch("post-process")->Sampler());
+			// Also set any required cbuffer data here! (not shown)
+			Graphics::Context->Draw(3, 0); // Draw exactly 3 vertices (one triangle)
+		}
+
 		// ImGui Drawing
 		ImGui::Render();
 		ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -555,17 +576,5 @@ void Game::Draw(float deltaTime, float totalTime)
 
 		std::array<ID3D11ShaderResourceView*, 128> shaderCleaner{};
 		Graphics::Context->PSSetShaderResources(0, 128, &shaderCleaner[0]);
-	}
-
-	// Post Render
-	{
-		Graphics::Context->OMSetRenderTargets(1, Graphics::BackBufferRTV.GetAddressOf(), 0);
-		// Activate shaders and bind resources
-		Graphics::Context->VSSetShader(fullscreenVS.Get(), 0, 0);
-		Graphics::Context->PSSetShader(blurPS.Get(), 0, 0);
-		Graphics::Context->PSSetShaderResources(0, 1, ppSRV.GetAddressOf());
-		Graphics::Context->PSSetSamplers(0, 1, ppSampler.GetAddressOf());
-		// Also set any required cbuffer data here! (not shown)
-		Graphics::Context->Draw(3, 0); // Draw exactly 3 vertices (one triangle)
 	}
 }
