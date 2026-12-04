@@ -10,5 +10,10 @@ SamplerState BasicSampler : register(s0);
 
 float4 main( SkyVertexToPixel input ) : SV_TARGET
 {
-    return calcFog(fogData, SkyTexture.Sample(BasicSampler, input.sampleDir), input.position, input.position);
+    float4 colorRaw = SkyTexture.Sample(BasicSampler, input.sampleDir);
+    
+    float3 normalDir = normalize(input.sampleDir);
+    float4 factor = 1 - smoothstep(0, 0.4, normalDir.y);
+    
+    return colorRaw + fogData.color * factor;
 }

@@ -218,7 +218,7 @@ Game::Game()
 	Graphics::psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
 	fogData.color = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
 	fogData.startFog = 5.0f;
-	fogData.fullFog = 10.0f;
+	fogData.fullFog = 20.0f;
 
 	LoadShaders();
 
