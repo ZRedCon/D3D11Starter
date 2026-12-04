@@ -420,7 +420,7 @@ static void BuildUI(float deltaTime)
 	ImGui::Begin("Inspector"); {
 		if (ImGui::CollapsingHeader("Post Processing")) {
 			ImGui::Indent();
-			ImGui::DragFloat("Blur", &blurRadius, 1.0f, 0.0f, 10.0f);
+			ImGui::DragFloat("Blur", &blurRadius, 1.0f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
 			ImGui::DragFloat("Fog Start", &fogData.startFog, 1.0f, 0.0f, 100.0f);
 			ImGui::DragFloat("Fog Full", &fogData.fullFog, 1.0f, 0.0f, 100.0f);
 			fogData.fullFog = max(fogData.fullFog, fogData.startFog);
