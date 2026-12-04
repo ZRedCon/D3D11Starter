@@ -69,6 +69,7 @@ ComPtr<ID3D11RasterizerState> shadowRasterizer;
 
 // Post Processing
 float blurRadius = 1.0;
+FogData fogData = {};
 // Resources that are tied to a particular post process
 Microsoft::WRL::ComPtr<ID3D11RenderTargetView> ppRTV; // For rendering
 Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ppSRV; // For sampling
@@ -215,6 +216,9 @@ static ComPtr<ID3D11PixelShader> LoadPixelShader(const wchar_t* path, ComPtr<ID3
 Game::Game()
 {
 	Graphics::psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
+	fogData.color = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+	fogData.startFog = 0.0f;
+	fogData.fullFog = 1.0f;
 
 	LoadShaders();
 
