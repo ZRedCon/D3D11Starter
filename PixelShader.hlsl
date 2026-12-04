@@ -11,6 +11,11 @@ cbuffer PixelColorBuffer : register(b0)
     float3 ambiantColor;
 }
 
+cbuffer FogBuffer : register(b1)
+{
+    FogData fogData;
+}
+
 Texture2D SurfaceTexture    : register(t0);
 Texture2D NormalMap         : register(t1);
 Texture2D RoughnessMap      : register(t2);
@@ -64,5 +69,5 @@ float4 main(VertexToPixel input) : SV_TARGET
         }
     }
     
-    return gammaCorrect(AS_4(ambientTerm + sumOfLights));
+    return calcFog(fogData, gammaCorrect(AS_4(ambientTerm + sumOfLights)), cameraPosition, input.worldPosition);
 }

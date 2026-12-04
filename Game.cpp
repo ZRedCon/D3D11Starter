@@ -217,8 +217,8 @@ Game::Game()
 {
 	Graphics::psData.ambiantColor = XMFLOAT3(0.15f, 0.15f, 0.3f);
 	fogData.color = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-	fogData.startFog = 0.0f;
-	fogData.fullFog = 1.0f;
+	fogData.startFog = 5.0f;
+	fogData.fullFog = 10.0f;
 
 	LoadShaders();
 
@@ -421,8 +421,8 @@ static void BuildUI(float deltaTime)
 		if (ImGui::CollapsingHeader("Post Processing")) {
 			ImGui::Indent();
 			ImGui::DragFloat("Blur", &blurRadius, 1.0f, 0.0f, 10.0f);
-			ImGui::DragFloat("Fog Start", &fogData.startFog, 0.1f, 0.0f, 1.0f);
-			ImGui::DragFloat("Fog Full", &fogData.fullFog, 0.1f, 0.0f, 1.0f);
+			ImGui::DragFloat("Fog Start", &fogData.startFog, 1.0f, 0.0f, 100.0f);
+			ImGui::DragFloat("Fog Full", &fogData.fullFog, 1.0f, 0.0f, 100.0f);
 			fogData.fullFog = max(fogData.fullFog, fogData.startFog);
 			ImGui::ColorEdit3("Fog Color", &fogData.color.x);
 			ImGui::Unindent();
@@ -538,6 +538,7 @@ void Game::Draw(float deltaTime, float totalTime)
 	Graphics::psData.cameraPosition = Camera::GetCurrentCamera()->GetTransform().GetPosition();
 
 	LightObject::PlaceLightsInPS(Graphics::psData);
+	Helpers::FillAndBindNextConstantBuffer(&fogData, sizeof(fogData), D3D11_PIXEL_SHADER, 1);
 	GameEntity::DrawEntities(Graphics::vsData, Graphics::psData);
 
 	// End of Frame
