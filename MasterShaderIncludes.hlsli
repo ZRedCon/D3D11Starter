@@ -57,6 +57,20 @@ struct Light
     float2 Padding;
 };
 
+struct FogData
+{
+    float4 color;
+    float startFog;
+    float fullFog;
+};
+
+float4 calcFog(FogData fogData, float4 baseColor, float3 cameraPos, float3 worldPos)
+{
+    float dist = length(cameraPos - worldPos);
+    float fog = smoothstep(fogData.startFog, fogData.fullFog, dist);
+    return lerp(baseColor, fogData.color, fog);
+}
+
 float4 lightCalcDiffuse(Light l, float3 normal, float3 dirToLight)
 {
     return AS_4(saturate(dot(normal, dirToLight)) * l.Color * l.Intensity);

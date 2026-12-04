@@ -31,3 +31,9 @@ struct PostProcessShaderData {
 	float pixelWidth;
 	float pixelHeight;
 };
+
+struct FogData {
+	DirectX::XMFLOAT4 color;
+	float startFog;
+	float fullFog;
+};
