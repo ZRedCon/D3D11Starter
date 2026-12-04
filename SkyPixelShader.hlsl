@@ -15,5 +15,5 @@ float4 main( SkyVertexToPixel input ) : SV_TARGET
     float3 normalDir = normalize(input.sampleDir);
     float4 factor = 1 - smoothstep(0, 0.4, normalDir.y);
     
-    return colorRaw + fogData.color * factor;
+    return lerp(colorRaw, fogData.color, factor);
 }
